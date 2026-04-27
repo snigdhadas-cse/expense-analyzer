@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Expense Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  body {
+    margin: 0;
+    font-family: "Poppins", sans-serif;
+    background: linear-gradient(135deg, #1f1c2c, #928dab);
+    color: #fff;
+  }
+
+  .header {
+    text-align: center;
+    padding: 20px;
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(10px);
+  }
+
+  .container {
+    padding: 20px;
+    max-width: 1100px;
+    margin: auto;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+  }
+
+  .card {
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(12px);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.25);
+    transition: 0.3s;
+  }
+
+  .card:hover {
+    transform: translateY(-6px) scale(1.01);
+  }
+
+  h2, h3 {
+    margin-top: 0;
+  }
+
+  .stats h2 {
+    font-size: 30px;
+    font-weight: bold;
+  }
+
+  input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 10px;
+    border: none;
+    outline: none;
+  }
+
+  button {
+    padding: 10px;
+    margin-top: 10px;
+    width: 100%;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+  }
+
+  button:hover {
+    transform: scale(1.03);
+  }
+
+  .green {
+    background: linear-gradient(45deg, #00c853, #64dd17);
+    color: black;
+  }
+
+  .blue {
+    background: linear-gradient(45deg, #2196f3, #00e5ff);
+    color: black;
+  }
+
+  .red {
+    background: linear-gradient(45deg, #ff1744, #ff8a80);
+    color: black;
+  }
+
+  #output {
+    background: #000;
+    color: #00ff9c;
+    padding: 12px;
+    border-radius: 10px;
+    height: 140px;
+    overflow: auto;
+    font-size: 13px;
+  }
+
+  canvas {
+    margin-top: 10px;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="header">💰 Expense Dashboard</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="grid">
+    <div class="card stats">
+  <h3>Total Spent</h3>
+  <h2 id="total">0</h2>
+</div>
+
+<div class="card stats">
+  <h3>Top Category</h3>
+  <h2 id="topCategory">-</h2>
+</div>
+
+<div class="card stats">
+  <h3>Alerts</h3>
+  <h2 id="alertCount">0</h2>
+</div>
+  </div>
+
+  <!-- Chart -->
+  <div class="card" style="margin-top:20px;">
+    <h3>Monthly Spending</h3>
+    <canvas id="myChart"></canvas>
+  </div>
+
+  <!-- Controls -->
+  <div class="grid" style="margin-top:20px;">
+    <div class="card">
+      <h3>Add Expense</h3>
+
+      <input id="user_id" placeholder="User ID" />
+      
+      <select id="category_id">
+        <option value="1">Food</option>
+        <option value="2">Transport</option>
+        <option value="3">Shopping</option>
+        <option value="4">Bills</option>
+      </select>
+
+      <input id="amount" placeholder="Amount" />
+      <input id="date" type="date" />
+
+      <button class="green" onclick="addExpense()">Add</button>
+    </div>
+
+    <div class="card">
+      <h3>Reports</h3>
+
+      <button class="blue" onclick="getMonthly()">Monthly</button>
+      <button class="blue" onclick="getCategory()">Category</button>
+      <button class="red" onclick="getAlerts()">Alerts</button>
+    </div>
+
+    <div class="card">
+      <h3>Output</h3>
+      <pre id="output"></pre>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let chart;
+
+async function addExpense() {
+  const data = {
+    user_id: document.getElementById("user_id").value,
+    category_id: document.getElementById("category_id").value,
+    amount: document.getElementById("amount").value,
+    date: document.getElementById("date").value
+  };
+
+  const res = await fetch("http://localhost:3000/add-expense", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data)
+  });
+
+  const result = await res.json();
+  document.getElementById("output").innerText = JSON.stringify(result, null, 2);
+}
+
+async function getMonthly() {
+  const userId = document.getElementById("user_id").value;
+  const res = await fetch(`http://localhost:3000/monthly-report/${userId}`);
+  const data = await res.json();
+
+  const labels = Object.keys(data);
+  const values = Object.values(data);
+
+  document.getElementById("total").innerText =
+    values.reduce((a,b)=>a+b,0);
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("myChart"), {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{ label: "Spending", data: values }]
+    }
+  });
+
+  document.getElementById("output").innerText =
+    JSON.stringify(data, null, 2);
+}
+
+async function getCategory() {
+  const userId = document.getElementById("user_id").value;
+  const res = await fetch(`http://localhost:3000/category-report/${userId}`);
+  const data = await res.json();
+
+  let max = 0, top = "-";
+  for (let k in data) {
+    if (data[k] > max) {
+      max = data[k];
+      top = k;
+    }
+  }
+
+  document.getElementById("topCategory").innerText = top;
+
+  document.getElementById("output").innerText =
+    JSON.stringify(data, null, 2);
+}
+
+async function getAlerts() {
+  const userId = document.getElementById("user_id").value;
+  const res = await fetch(`http://localhost:3000/alerts/${userId}`);
+  const data = await res.json();
+
+  document.getElementById("alertCount").innerText =
+    data.alerts.length;
+
+  document.getElementById("output").innerText =
+    JSON.stringify(data, null, 2);
+}
+</script>
+
+</body>
+</html>
